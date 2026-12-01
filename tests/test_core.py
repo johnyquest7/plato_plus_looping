@@ -263,3 +263,29 @@ def test_phase1d_cross_model_dark_memory_scoring():
     assert math.isclose(m["dark_memory_recovery_rate"], 1.0)
     assert math.isclose(m["overall_accuracy"], 0.75)
     assert m["wrong_to_right"] == 2 and m["right_to_wrong"] == 0
+
+
+@pytest.mark.skipif(torch is None or np is None, reason="torch/numpy not installed")
+def test_balanced_mcq_and_mcq_loss_gradients():
+    from plato_loop.med_qa_data import balance_mcq_letter_distribution
+    from plato_loop.train_loop_plato import compute_mcq_loss
+
+    items = [
+        MedicalMCQ(f"q{i}", "medqa", f"Question {i}?", ("OptA", "OptB", "OptC", "OptD"), 0)
+        for i in range(40)
+    ]
+    bal = balance_mcq_letter_distribution(items, seed=42)
+    counts = [sum(1 for x in bal if x.answer_idx == k) for k in range(4)]
+    assert counts == [10, 10, 10, 10]
+    for it in bal:
+        assert it.choices[it.answer_idx] == "OptA"
+
+    logits = torch.randn(2, 32, requires_grad=True)
+    opt_ids = [[1, 2], [3, 4], [5, 6], [7, 8]]
+    loss, acc = compute_mcq_loss(
+        logits, opt_ids, torch.tensor([1, 2]), torch.tensor([3, 5]), vocab_ce_weight=0.2
+    )
+    loss.backward()
+    assert torch.isfinite(loss)
+    assert 0.0 <= acc <= 1.0
+    assert logits.grad is not None and logits.grad.abs().sum().item() > 0.0

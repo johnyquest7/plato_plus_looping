@@ -230,6 +230,12 @@ def test_k_pass_loop_controller_forward_and_gradients():
         assert ctrl.pass_embeddings.grad.abs().sum().item() > 0.0
         assert set(ctrl.recorded_pass_states.keys()) == {0, 1, 2}
         assert set(ctrl.recorded_exit_states.keys()) == {0, 1, 2}
+
+        # Verify own_parameters() does NOT overlap with model.parameters() in AdamW param groups
+        model_params = [p for p in model.parameters() if p.requires_grad]
+        opt = torch.optim.AdamW([{"params": model_params, "lr": 1e-4}, {"params": ctrl.own_parameters(), "lr": 1e-3}])
+        assert len(opt.param_groups) == 2
+
         ctrl.detach()
         model.zero_grad()
 

@@ -160,6 +160,13 @@ class LoopedGemmaController(nn.Module):
     def set_enabled(self, enabled: bool) -> None:
         self._enabled = bool(enabled)
 
+    def own_parameters(self) -> list[nn.Parameter]:
+        """Return only parameters owned by the controller (excluding self.model)."""
+        params: list[nn.Parameter] = [self.out_gate]
+        if self.pass_embeddings is not None:
+            params.append(self.pass_embeddings)
+        return [p for p in params if p.requires_grad]
+
     def reset_cache(self) -> None:
         self._loop_kv_caches.clear()
 

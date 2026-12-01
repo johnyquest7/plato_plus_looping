@@ -102,7 +102,8 @@ def train_medical_loop_plato(
     use_pass_embeddings: bool = True,
     pass2_only_adapter: bool = False,
     epochs: int = 2,
-    grad_accum_steps: int = 8,
+    batch_size: int = 4,
+    grad_accum_steps: int = 2,
     lr: float = 1.5e-4,
     ctrl_lr: float = 3e-3,
     lora_r: int = 16,
@@ -200,14 +201,17 @@ def train_medical_loop_plato(
             plato_loss_24 = ProcrustesDistillationLoss(pmap24, use_pca_inputs=True, cosine_weight=0.25).to(device)
 
     lora_params = [p for p in model.parameters() if p.requires_grad]
+    lora_ids = {id(p) for p in lora_params}
     param_groups: list[dict] = [{"params": lora_params, "lr": lr, "weight_decay": 0.01}]
     ctrl_params: list[nn.Parameter] = []
     if controller is not None:
-        ctrl_params = [p for p in controller.parameters() if p.requires_grad]
-        param_groups.append({"params": ctrl_params, "lr": ctrl_lr, "weight_decay": 0.0})
+        ctrl_params = [p for p in controller.own_parameters() if id(p) not in lora_ids]
+        if ctrl_params:
+            param_groups.append({"params": ctrl_params, "lr": ctrl_lr, "weight_decay": 0.0})
 
     optimizer = torch.optim.AdamW(param_groups)
-    total_opt_steps = max(1, math.ceil((n_samples * epochs) / grad_accum_steps))
+    eff_batch = max(1, int(batch_size) * int(grad_accum_steps))
+    total_opt_steps = max(1, math.ceil((n_samples * epochs) / eff_batch))
     warmup_steps = max(1, int(0.08 * total_opt_steps))
 
     def _lr_lambda(step: int) -> float:
@@ -218,6 +222,7 @@ def train_medical_loop_plato(
 
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, _lr_lambda)
 
+    pad_id = int(tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id)
     history: list[dict] = []
     opt_step = 0
     accum_ce = 0.0
@@ -229,20 +234,35 @@ def train_medical_loop_plato(
 
     for epoch in range(epochs):
         random.shuffle(indices)
-        pbar = tqdm(indices, desc=f"[{run_name}] Epoch {epoch + 1}/{epochs}")
-        for idx in pbar:
-            inp = all_ids[idx].long().unsqueeze(0).to(device)  # (1, T)
-            g_idx = gold_idx_all[idx : idx + 1].to(device)
-            g_tok = gold_tok_all[idx : idx + 1].to(device)
-            t_ok = bool(teacher_correct_all[idx].item())
+        batch_starts = list(range(0, n_samples, batch_size))
+        pbar = tqdm(batch_starts, desc=f"[{run_name}] Epoch {epoch + 1}/{epochs}")
+        for b_start in pbar:
+            b_idx_list = indices[b_start : b_start + batch_size]
+            seqs = [all_ids[i] for i in b_idx_list]
+            max_t = max(int(s.shape[0]) for s in seqs)
+
+            # Left-pad mini-batch so final token (-1) and last_k tail tokens align 1-to-1 across batch
+            padded_ids = torch.full((len(seqs), max_t), pad_id, dtype=torch.long)
+            attn_mask = torch.zeros((len(seqs), max_t), dtype=torch.long)
+            for r_i, s in enumerate(seqs):
+                slen = int(s.shape[0])
+                padded_ids[r_i, max_t - slen :] = s.long()
+                attn_mask[r_i, max_t - slen :] = 1
+
+            inp = padded_ids.to(device)
+            mask = attn_mask.to(device)
+            idx_t = torch.tensor(b_idx_list, dtype=torch.long)
+            g_idx = gold_idx_all[idx_t].to(device)
+            g_tok = gold_tok_all[idx_t].to(device)
+            t_ok_mask = teacher_correct_all[idx_t].to(device)  # (B,) bool
 
             if mode == "1pass_plato":
                 store: dict[int, torch.Tensor] = {}
                 with capture_layers_context(model, [student_layer], store, detach=False, to_cpu=False):
-                    out = model(input_ids=inp, use_cache=False)
+                    out = model(input_ids=inp, attention_mask=mask, use_cache=False)
                 h_s16_p1 = store[student_layer]
             else:
-                out = model(input_ids=inp, use_cache=False)
+                out = model(input_ids=inp, attention_mask=mask, use_cache=False)
                 h_s16_p1 = None
 
             loss_ce, acc_item = compute_mcq_loss(
@@ -250,33 +270,41 @@ def train_medical_loop_plato(
             )
 
             loss_plato_val = torch.tensor(0.0, device=device)
-            apply_plato_here = uses_plato and (t_ok or not only_align_teacher_correct)
+            active_plato = uses_plato and (bool(t_ok_mask.any().item()) or not only_align_teacher_correct)
 
-            if apply_plato_here:
-                seq_len = inp.shape[1]
-                k_eff = min(last_k, seq_len)
-                w_eff = tail_weights[:, -k_eff:]
-                t28_target = teacher_pca_states[28][idx : idx + 1, -k_eff:, :].to(device)
+            if active_plato:
+                k_eff = min(last_k, max_t)
+                w_eff = tail_weights[:, -k_eff:].expand(len(seqs), -1)  # (B, k_eff)
+                sample_mask = t_ok_mask.unsqueeze(1).expand(-1, k_eff) if only_align_teacher_correct else None
+                t28_target = teacher_pca_states[28][idx_t, -k_eff:, :].to(device)
 
                 if mode == "1pass_plato":
                     assert plato_loss_28 is not None and h_s16_p1 is not None
-                    loss_plato_val = plato_loss_28(h_s16_p1[:, -k_eff:, :], t28_target, token_weights=w_eff)
+                    loss_plato_val = plato_loss_28(
+                        h_s16_p1[:, -k_eff:, :], t28_target, mask=sample_mask, token_weights=w_eff
+                    )
                 elif mode == "loop_plato_pass2":
                     assert plato_loss_28 is not None and controller is not None
                     h_p2 = controller.recorded_exit_states[num_passes - 1]
-                    loss_plato_val = plato_loss_28(h_p2[:, -k_eff:, :], t28_target, token_weights=w_eff)
+                    loss_plato_val = plato_loss_28(
+                        h_p2[:, -k_eff:, :], t28_target, mask=sample_mask, token_weights=w_eff
+                    )
                 elif mode == "loop_plato_dual":
                     assert plato_loss_28 is not None and plato_loss_24 is not None and controller is not None
-                    t24_target = teacher_pca_states[24][idx : idx + 1, -k_eff:, :].to(device)
+                    t24_target = teacher_pca_states[24][idx_t, -k_eff:, :].to(device)
                     h_p1 = controller.recorded_exit_states[0]
                     h_p2 = controller.recorded_exit_states[num_passes - 1]
-                    lp1 = plato_loss_24(h_p1[:, -k_eff:, :], t24_target, token_weights=w_eff)
-                    lp2 = plato_loss_28(h_p2[:, -k_eff:, :], t28_target, token_weights=w_eff)
+                    lp1 = plato_loss_24(
+                        h_p1[:, -k_eff:, :], t24_target, mask=sample_mask, token_weights=w_eff
+                    )
+                    lp2 = plato_loss_28(
+                        h_p2[:, -k_eff:, :], t28_target, mask=sample_mask, token_weights=w_eff
+                    )
                     loss_plato_val = dual_pass1_weight * lp1 + (1.0 - dual_pass1_weight) * lp2
 
-            loss_total = loss_ce + (float(lambda_plato) * loss_plato_val if apply_plato_here else 0.0)
+            loss_total = loss_ce + (float(lambda_plato) * loss_plato_val if active_plato else 0.0)
             if not torch.isfinite(loss_total):
-                raise RuntimeError(f"Non-finite loss in {run_name} at epoch={epoch+1}, idx={idx}")
+                raise RuntimeError(f"Non-finite loss in {run_name} at epoch={epoch+1}, batch={b_start}")
 
             (loss_total / grad_accum_steps).backward()
             accum_ce += float(loss_ce.item())

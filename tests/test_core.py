@@ -232,3 +232,34 @@ def test_k_pass_loop_controller_forward_and_gradients():
         assert set(ctrl.recorded_exit_states.keys()) == {0, 1, 2}
         ctrl.detach()
         model.zero_grad()
+
+
+@pytest.mark.skipif(torch is None or np is None, reason="torch/numpy not installed")
+def test_phase1d_cross_model_dark_memory_scoring():
+    from plato_loop.phase1d_cross_plato import _score_cross_model_records
+
+    # 4 questions: base wrong on Q0, Q1, Q2; teacher right on Q0, Q1; candidate recovers Q0 and Q1
+    base = [
+        {"qid": "q0", "benchmark": "medqa_usmle", "gold": 0, "pred": 1, "gold_prob": 0.2, "margin": 0.3, "brier": 0.2, "truncated": False},
+        {"qid": "q1", "benchmark": "mmlu_professional_medicine", "gold": 1, "pred": 2, "gold_prob": 0.2, "margin": 0.3, "brier": 0.2, "truncated": False},
+        {"qid": "q2", "benchmark": "medqa_usmle", "gold": 2, "pred": 0, "gold_prob": 0.2, "margin": 0.3, "brier": 0.2, "truncated": False},
+        {"qid": "q3", "benchmark": "mmlu_professional_medicine", "gold": 3, "pred": 3, "gold_prob": 0.8, "margin": 1.0, "brier": 0.04, "truncated": False},
+    ]
+    teacher = [
+        {"qid": "q0", "benchmark": "medqa_usmle", "gold": 0, "pred": 0, "gold_prob": 0.9, "margin": 1.5, "brier": 0.01, "truncated": False},
+        {"qid": "q1", "benchmark": "mmlu_professional_medicine", "gold": 1, "pred": 1, "gold_prob": 0.9, "margin": 1.5, "brier": 0.01, "truncated": False},
+        {"qid": "q2", "benchmark": "medqa_usmle", "gold": 2, "pred": 1, "gold_prob": 0.2, "margin": 0.3, "brier": 0.2, "truncated": False},
+        {"qid": "q3", "benchmark": "mmlu_professional_medicine", "gold": 3, "pred": 3, "gold_prob": 0.9, "margin": 1.5, "brier": 0.01, "truncated": False},
+    ]
+    cand = [
+        {"qid": "q0", "benchmark": "medqa_usmle", "gold": 0, "pred": 0, "gold_prob": 0.7, "margin": 0.8, "brier": 0.05, "truncated": False},
+        {"qid": "q1", "benchmark": "mmlu_professional_medicine", "gold": 1, "pred": 1, "gold_prob": 0.7, "margin": 0.8, "brier": 0.05, "truncated": False},
+        {"qid": "q2", "benchmark": "medqa_usmle", "gold": 2, "pred": 0, "gold_prob": 0.2, "margin": 0.3, "brier": 0.2, "truncated": False},
+        {"qid": "q3", "benchmark": "mmlu_professional_medicine", "gold": 3, "pred": 3, "gold_prob": 0.8, "margin": 1.0, "brier": 0.04, "truncated": False},
+    ]
+    m = _score_cross_model_records(cand, base, teacher)
+    assert m["dark_memory_total"] == 2
+    assert m["dark_memory_recovered"] == 2
+    assert math.isclose(m["dark_memory_recovery_rate"], 1.0)
+    assert math.isclose(m["overall_accuracy"], 0.75)
+    assert m["wrong_to_right"] == 2 and m["right_to_wrong"] == 0

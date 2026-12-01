@@ -1,0 +1,44 @@
+{
+  "teacher_id": "google/medgemma-1.5-4b-it",
+  "student_id": "google/gemma-3-1b-it",
+  "n_train": 2396,
+  "teacher_train_accuracy": 0.5688647746243739,
+  "teacher_correct_count": 1363,
+  "last_k_tokens": 16,
+  "pca_dim": 128,
+  "student_layer": 16,
+  "teacher_layers": [
+    24,
+    28
+  ],
+  "procrustes_fit_stats": {
+    "t24_s16": {
+      "n_samples": 4800,
+      "donor_dim": 2560,
+      "recipient_dim": 1152,
+      "pca_dim": 128,
+      "donor_var_explained": 0.9766826643161822,
+      "recipient_var_explained": 0.9925612594395764,
+      "scale_chosen": 0.24031759492573204,
+      "scale_norm_match": 0.24031759492573204,
+      "scale_least_squares": 0.21125846896579525,
+      "calibration_mse": 636.1819883586868,
+      "calibration_rel_fro_error": 0.4917716482618,
+      "calibration_mean_cosine": 0.9046322346266226
+    },
+    "t28_s16": {
+      "n_samples": 4800,
+      "donor_dim": 2560,
+      "recipient_dim": 1152,
+      "pca_dim": 128,
+      "donor_var_explained": 0.9693209387804917,
+      "recipient_var_explained": 0.9925612594395764,
+      "scale_chosen": 0.13944302576994558,
+      "scale_norm_match": 0.13944302576994558,
+      "scale_least_squares": 0.12347639356313748,
+      "calibration_mse": 602.4221255667868,
+      "calibration_rel_fro_error": 0.4785455251794947,
+      "calibration_mean_cosine": 0.9045857607337069
+    }
+  }
+}

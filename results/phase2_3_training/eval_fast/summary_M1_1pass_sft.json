@@ -1,0 +1,36 @@
+{
+  "timestamp_utc": "2026-12-01T05:13:27.538298+00:00",
+  "run_name": "M1_1pass_sft",
+  "macro_avg_accuracy": 0.3797103558131727,
+  "macro_mean_gold_nll": 1.3304348671630455,
+  "macro_letter_bias_l_inf": 0.10817500000000001,
+  "per_benchmark": {
+    "medqa_usmle": 0.31333333333333335,
+    "mmlu_clinical_knowledge": 0.42641509433962266,
+    "mmlu_professional_medicine": 0.3860294117647059,
+    "mmlu_college_medicine": 0.3930635838150289
+  },
+  "gate_stats": null,
+  "permutation_audit_200q": {
+    "n_questions": 200,
+    "n_rotations": 4,
+    "accuracy_by_shift": [
+      0.395,
+      0.34,
+      0.355,
+      0.325
+    ],
+    "shift0_accuracy": 0.395,
+    "permutation_mean_accuracy": 0.35375,
+    "permutation_std_accuracy": 0.026070817018267762,
+    "majority_vote_accuracy": 0.345,
+    "full_consistency_rate": 0.365
+  },
+  "depth_scaling": {},
+  "dark_memory": {
+    "dark_memory_total": 225,
+    "dark_memory_recovered": 54,
+    "dark_memory_recovery_rate": 0.24,
+    "teacher_agreement_rate": 0.3374125874125874
+  }
+}

@@ -1,0 +1,46 @@
+# Python / packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Secrets & environment
+.env
+.env.*
+*.pem
+*.key
+
+# Heavy weights, adapters, caches (never commit to public repo)
+artifacts/
+checkpoints/
+cache/
+hf_cache/
+work/
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.gguf
+*.ckpt
+*.npz
+*.npy
+*.parquet
+
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Track lightweight experiment outputs under results/
+!results/
+!results/**/.gitkeep
+!results/**/*.json
+!results/**/*.md
+!results/**/*.png
+!results/**/*.csv

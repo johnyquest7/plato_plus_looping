@@ -1,0 +1,131 @@
+{
+  "timestamp_utc": "2026-12-01T05:54:48.122024+00:00",
+  "run_name": "M2_loop_sft_K3",
+  "prompt_style": "chat",
+  "max_length": 2048,
+  "macro_avg_accuracy": 0.40308332076968645,
+  "micro_avg_accuracy": 0.39801980198019804,
+  "macro_mean_gold_nll": 1.3238639153968825,
+  "macro_letter_bias_l_inf": 0.14875,
+  "total_questions": 1010,
+  "total_truncated": 0,
+  "benchmarks": {
+    "medqa_usmle": {
+      "accuracy": 0.37666666666666665,
+      "correct": 113,
+      "total": 300,
+      "mean_gold_nll": 1.37176701174173,
+      "brier_score": 0.18506240000000002,
+      "mean_logit_margin": 0.5247916666666667,
+      "truncated_count": 0,
+      "truncated_rate": 0.0,
+      "pred_distribution": {
+        "A": 95,
+        "B": 96,
+        "C": 60,
+        "D": 49
+      },
+      "pred_fractions": {
+        "A": 0.3167,
+        "B": 0.32,
+        "C": 0.2,
+        "D": 0.1633
+      },
+      "gold_fractions": {
+        "A": 0.2833,
+        "B": 0.22,
+        "C": 0.2733,
+        "D": 0.2233
+      },
+      "letter_bias_l_inf": 0.1
+    },
+    "mmlu_clinical_knowledge": {
+      "accuracy": 0.4339622641509434,
+      "correct": 115,
+      "total": 265,
+      "mean_gold_nll": 1.257752601033098,
+      "brier_score": 0.16922939622641509,
+      "mean_logit_margin": 0.7125,
+      "truncated_count": 0,
+      "truncated_rate": 0.0,
+      "pred_distribution": {
+        "A": 85,
+        "B": 72,
+        "C": 50,
+        "D": 58
+      },
+      "pred_fractions": {
+        "A": 0.3208,
+        "B": 0.2717,
+        "C": 0.1887,
+        "D": 0.2189
+      },
+      "gold_fractions": {
+        "A": 0.2151,
+        "B": 0.2679,
+        "C": 0.2189,
+        "D": 0.2981
+      },
+      "letter_bias_l_inf": 0.10569999999999996
+    },
+    "mmlu_professional_medicine": {
+      "accuracy": 0.35661764705882354,
+      "correct": 97,
+      "total": 272,
+      "mean_gold_nll": 1.365524988413086,
+      "brier_score": 0.18396639705882353,
+      "mean_logit_margin": 0.5537683823529411,
+      "truncated_count": 0,
+      "truncated_rate": 0.0,
+      "pred_distribution": {
+        "A": 80,
+        "B": 93,
+        "C": 53,
+        "D": 46
+      },
+      "pred_fractions": {
+        "A": 0.2941,
+        "B": 0.3419,
+        "C": 0.1949,
+        "D": 0.1691
+      },
+      "gold_fractions": {
+        "A": 0.1838,
+        "B": 0.2022,
+        "C": 0.1654,
+        "D": 0.4485
+      },
+      "letter_bias_l_inf": 0.2794
+    },
+    "mmlu_college_medicine": {
+      "accuracy": 0.44508670520231214,
+      "correct": 77,
+      "total": 173,
+      "mean_gold_nll": 1.3004110603996166,
+      "brier_score": 0.17374352601156068,
+      "mean_logit_margin": 0.6831647398843931,
+      "truncated_count": 0,
+      "truncated_rate": 0.0,
+      "pred_distribution": {
+        "A": 54,
+        "B": 49,
+        "C": 31,
+        "D": 39
+      },
+      "pred_fractions": {
+        "A": 0.3121,
+        "B": 0.2832,
+        "C": 0.1792,
+        "D": 0.2254
+      },
+      "gold_fractions": {
+        "A": 0.2081,
+        "B": 0.2081,
+        "C": 0.2486,
+        "D": 0.3353
+      },
+      "letter_bias_l_inf": 0.1099
+    }
+  },
+  "meta": {}
+}

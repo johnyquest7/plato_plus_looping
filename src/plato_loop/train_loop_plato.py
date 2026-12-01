@@ -16,6 +16,7 @@ Also supports:
 from __future__ import annotations
 
 import gc
+import inspect
 import json
 import math
 import random
@@ -123,6 +124,8 @@ def train_medical_loop_plato(
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
+        gc.collect()
+        torch.cuda.empty_cache()
 
     cdir = Path(cache_dir)
     ckpt_path = Path(checkpoint_dir) / run_name
@@ -223,6 +226,14 @@ def train_medical_loop_plato(
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, _lr_lambda)
 
     pad_id = int(tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id)
+    # Only compute lm_head on the final Answer: token (saves ~6-8 GB VRAM on 262k Gemma-3 vocab!)
+    base_fwd_params = inspect.signature(model.get_base_model().forward).parameters
+    lm_head_kw: dict = {}
+    if "logits_to_keep" in base_fwd_params:
+        lm_head_kw["logits_to_keep"] = 1
+    elif "num_logits_to_keep" in base_fwd_params:
+        lm_head_kw["num_logits_to_keep"] = 1
+
     history: list[dict] = []
     opt_step = 0
     accum_ce = 0.0
@@ -259,10 +270,10 @@ def train_medical_loop_plato(
             if mode == "1pass_plato":
                 store: dict[int, torch.Tensor] = {}
                 with capture_layers_context(model, [student_layer], store, detach=False, to_cpu=False):
-                    out = model(input_ids=inp, attention_mask=mask, use_cache=False)
+                    out = model(input_ids=inp, attention_mask=mask, use_cache=False, **lm_head_kw)
                 h_s16_p1 = store[student_layer]
             else:
-                out = model(input_ids=inp, attention_mask=mask, use_cache=False)
+                out = model(input_ids=inp, attention_mask=mask, use_cache=False, **lm_head_kw)
                 h_s16_p1 = None
 
             loss_ce, acc_item = compute_mcq_loss(
@@ -307,10 +318,13 @@ def train_medical_loop_plato(
                 raise RuntimeError(f"Non-finite loss in {run_name} at epoch={epoch+1}, batch={b_start}")
 
             (loss_total / grad_accum_steps).backward()
+            if controller is not None:
+                controller.clear_recorded_states()
             accum_ce += float(loss_ce.item())
             accum_plato += float(loss_plato_val.item())
             accum_acc += acc_item
             micro_count += 1
+            del out, loss_total, loss_ce, loss_plato_val, h_s16_p1
 
             if micro_count == grad_accum_steps:
                 torch.nn.utils.clip_grad_norm_(lora_params + ctrl_params, 1.0)

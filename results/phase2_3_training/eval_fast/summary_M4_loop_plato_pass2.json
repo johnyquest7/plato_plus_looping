@@ -1,0 +1,70 @@
+{
+  "timestamp_utc": "2026-12-01T06:28:41.734992+00:00",
+  "run_name": "M4_loop_plato_pass2",
+  "macro_avg_accuracy": 0.37951143585910757,
+  "macro_mean_gold_nll": 1.3274963865114024,
+  "macro_letter_bias_l_inf": 0.12755,
+  "per_benchmark": {
+    "medqa_usmle": 0.31333333333333335,
+    "mmlu_clinical_knowledge": 0.45660377358490567,
+    "mmlu_professional_medicine": 0.3492647058823529,
+    "mmlu_college_medicine": 0.3988439306358382
+  },
+  "gate_stats": {
+    "gate_mode": "sigmoid",
+    "mean_abs_gate": 0.4989827573299408,
+    "max_abs_gate": 0.5212590098381042,
+    "mean_signed_gate": 0.4989827573299408
+  },
+  "permutation_audit_200q": {
+    "n_questions": 200,
+    "n_rotations": 4,
+    "accuracy_by_shift": [
+      0.375,
+      0.385,
+      0.38,
+      0.375
+    ],
+    "shift0_accuracy": 0.375,
+    "permutation_mean_accuracy": 0.37875000000000003,
+    "permutation_std_accuracy": 0.004145780987944253,
+    "majority_vote_accuracy": 0.38,
+    "full_consistency_rate": 0.365
+  },
+  "depth_scaling": {
+    "K=1": {
+      "macro_avg": 0.38485311893870866,
+      "medqa_usmle": 0.30666666666666664,
+      "mmlu_professional_medicine": 0.3639705882352941,
+      "nll": 1.4180412776416593,
+      "letter_bias": 0.14955
+    },
+    "K=2": {
+      "macro_avg": 0.37951143585910757,
+      "medqa_usmle": 0.31333333333333335,
+      "mmlu_professional_medicine": 0.3492647058823529,
+      "nll": 1.3274963865114024,
+      "letter_bias": 0.12755
+    },
+    "K=3": {
+      "macro_avg": 0.3581562647689679,
+      "medqa_usmle": 0.30666666666666664,
+      "mmlu_professional_medicine": 0.3125,
+      "nll": 1.3244092136045404,
+      "letter_bias": 0.15107500000000001
+    },
+    "K=4": {
+      "macro_avg": 0.3714268694171965,
+      "medqa_usmle": 0.31333333333333335,
+      "mmlu_professional_medicine": 0.34558823529411764,
+      "nll": 1.3209945019783051,
+      "letter_bias": 0.15184999999999998
+    }
+  },
+  "dark_memory": {
+    "dark_memory_total": 225,
+    "dark_memory_recovered": 46,
+    "dark_memory_recovery_rate": 0.20444444444444446,
+    "teacher_agreement_rate": 0.3181818181818182
+  }
+}
